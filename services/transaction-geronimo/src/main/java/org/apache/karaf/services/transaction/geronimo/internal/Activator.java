@@ -136,17 +136,19 @@ public class Activator extends BaseActivator implements ManagedService {
 
     @Override
     public void updated(Dictionary<String, ?> properties) {
-        // the configuration read at startup is notified again, do not restart for it
+        // restarting breaks the active transactions, ignore the other properties (such as the file name)
         if (getConfiguration() == null || !toMap(getConfiguration()).equals(toMap(properties))) {
             super.updated(properties);
         }
     }
 
-    private static Map<String, Object> toMap(Dictionary<String, ?> properties) {
-        Map<String, Object> map = new HashMap<>();
+    private static Map<String, String> toMap(Dictionary<String, ?> properties) {
+        Map<String, String> map = new HashMap<>();
         if (properties != null) {
             for (String key : Collections.list(properties.keys())) {
-                map.put(key, properties.get(key));
+                if (key.startsWith(PREFIX)) {
+                    map.put(key, properties.get(key).toString());
+                }
             }
         }
         return map;
