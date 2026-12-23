@@ -98,6 +98,11 @@ public class EnterpriseFeaturesTest extends BaseTest {
     }
 
     @Test
+    public void installHibernateEnversFeature() throws Exception {
+        installAssertAndUninstallFeatures("hibernate-envers");
+    }
+
+    @Test
     public void installHibernateValidatorFeatures() throws Exception {
         installAssertAndUninstallFeatures("hibernate-validator");
         installAssertAndUninstallFeatures("hibernate-validator-joda-time");

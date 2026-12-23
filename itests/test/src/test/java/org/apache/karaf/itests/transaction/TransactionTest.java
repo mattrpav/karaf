@@ -16,6 +16,9 @@
  */
 package org.apache.karaf.itests.transaction;
 
+import java.util.Arrays;
+import java.util.Objects;
+
 import org.apache.karaf.itests.BaseTest;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -23,6 +26,8 @@ import org.ops4j.pax.exam.junit.PaxExam;
 import org.ops4j.pax.exam.spi.reactors.ExamReactorStrategy;
 import org.ops4j.pax.exam.spi.reactors.PerMethod;
 import org.osgi.framework.Bundle;
+import org.osgi.framework.namespace.PackageNamespace;
+import org.osgi.framework.wiring.BundleWiring;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -40,6 +45,18 @@ public class TransactionTest extends BaseTest {
                 "jakarta.transaction.TransactionSynchronizationRegistry"}) {
             getOsgiService(name, null, 30000);
         }
+        // javax.transaction.xa is part of the JDK, javax.transaction is not
+        assertEquals(0, exporters("javax.transaction"));
+        assertTrue(exporters("javax.transaction.xa") > 0);
+    }
+
+    private long exporters(String name) {
+        return Arrays.stream(bundleContext.getBundles())
+                .map(bundle -> bundle.adapt(BundleWiring.class))
+                .filter(Objects::nonNull)
+                .flatMap(wiring -> wiring.getCapabilities(PackageNamespace.PACKAGE_NAMESPACE).stream())
+                .filter(capability -> name.equals(capability.getAttributes().get(PackageNamespace.PACKAGE_NAMESPACE)))
+                .count();
     }
 
     @Test

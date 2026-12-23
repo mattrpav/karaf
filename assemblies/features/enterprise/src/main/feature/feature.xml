@@ -32,7 +32,6 @@
         <bundle dependency="true">mvn:jakarta.enterprise/jakarta.enterprise.lang-model/4.1.0</bundle>
         <bundle dependency="true">mvn:jakarta.enterprise/jakarta.enterprise.cdi-api/4.1.0</bundle>
         <bundle>mvn:jakarta.transaction/jakarta.transaction-api/2.0.1</bundle>
-        <feature>pax-transx-tm-api</feature>
     </feature>
 
     <feature name="transaction-manager-geronimo" description="Geronimo Transaction Manager" version="${geronimo.transaction.manager.version}">
@@ -99,6 +98,8 @@ com.arjuna.ats.arjuna.objectstore.communicationStore.objectStoreDir=${karaf.data
 com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
         </config>
         <feature version="[2.0,3)">transaction-api</feature>
+        <!-- still uses javax.transaction -->
+        <feature>pax-transx-tm-api</feature>
         <feature>pax-transx-tm-narayana</feature>
         <capability>
             transaction-manager;provider:=narayana
@@ -143,15 +144,7 @@ com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
             transaction-manager
         </requirement>
         <bundle>mvn:org.apache.aries.tx-control/tx-control-service-local/1.0.1</bundle>
-        <bundle>mvn:org.apache.aries.tx-control/tx-control-service-xa/1.0.1</bundle>
         <bundle>mvn:org.apache.aries.tx-control/tx-control-provider-jdbc-local/1.0.1</bundle>
-        <bundle>mvn:org.apache.aries.tx-control/tx-control-provider-jdbc-xa/1.0.1</bundle>
-        <conditional>
-            <condition>aries-blueprint</condition>
-            <bundle dependency="true">mvn:org.apache.felix/org.apache.felix.coordinator/${felix.coordinator.version}</bundle>
-            <bundle>mvn:org.apache.aries.transaction/org.apache.aries.transaction.blueprint/${aries.transaction.blueprint.version}</bundle>
-            <bundle>mvn:org.apache.aries.transaction/org.apache.aries.transaction.blueprint/${aries.transaction.blueprint.version2}</bundle>
-        </conditional>
     </feature>
 
     <feature name="connector" description="OSGi support for Jakarta Connectors 2.1" version="4.0.0">
@@ -195,8 +188,10 @@ com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
     </feature>
 
     <feature name="hibernate-envers" version="${hibernate.version}" description="Feature for easily adding Envers support to hibernate">
+        <feature prerequisite="true">wrap</feature>
         <feature version="${hibernate.version}">hibernate</feature>
-        <bundle>mvn:org.hibernate.orm/hibernate-envers/${hibernate.version}</bundle>
+        <!-- the manifest imports javax.transaction, but no class uses it -->
+        <bundle>wrap:mvn:org.hibernate.orm/hibernate-envers/${hibernate.version}$overwrite=merge&amp;Import-Package=!javax.transaction,*</bundle>
     </feature>
 
     <feature name="hibernate-validator" version="${hibernate.validator.version}">

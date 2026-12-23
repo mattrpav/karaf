@@ -27,12 +27,12 @@ However, the `transaction` feature is installed (as a transitive dependency) whe
 
 ===== Transaction Managers
 
-The `transaction` feature installs the Jakarta Transaction API (`transaction-api`), OSGi Transaction Control services (`tx-control-service-local`, `tx-control-service-xa`, `tx-control-provider-jdbc-local`, `tx-control-provider-jdbc-xa`), Apache Aries Transaction Blueprint support (when `aries-blueprint` is installed), and a transaction manager implementation.
+The `transaction` feature installs the Jakarta Transaction API (`transaction-api`), OSGi Transaction Control services for local transactions (`tx-control-service-local`, `tx-control-provider-jdbc-local`), and a transaction manager implementation.
 
 Three transaction manager implementations are available in the `enterprise` features repository:
 
 * `transaction-manager-geronimo` (installed by default by `transaction`): Apache Geronimo Transaction Manager with ObjectWeb HOWL transaction log journal.
-* `transaction-manager-narayana`: Narayana Transaction Manager (`org.ops4j.pax.transx.tm.narayana` PID).
+* `transaction-manager-narayana`: Narayana Transaction Manager (`org.ops4j.pax.transx.tm.narayana` PID). It still uses `javax.transaction`.
 * `transaction-manager-atomikos`: Atomikos Transaction Manager (`org.ops4j.pax.transx.tm.atomikos` PID).
 
 ===== Configuration
