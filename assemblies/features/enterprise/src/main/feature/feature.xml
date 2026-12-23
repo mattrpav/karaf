@@ -131,7 +131,7 @@ com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
 com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
         </config>
         <feature version="[2.0,3)">transaction-api</feature>
-        <feature>pax-transx-tm-atomikos</feature>
+        <bundle>mvn:org.apache.karaf.services/org.apache.karaf.services.transaction.atomikos/${project.version}</bundle>
         <capability>
             transaction-manager;provider:=atomikos
         </capability>

@@ -23,11 +23,8 @@ import java.sql.Statement;
 import java.util.Properties;
 
 import javax.sql.DataSource;
-import javax.sql.XAConnection;
-import javax.sql.XADataSource;
 
 import jakarta.transaction.TransactionManager;
-import org.apache.geronimo.transaction.manager.WrapperNamedXAResource;
 import org.osgi.service.jdbc.DataSourceFactory;
 
 /**
@@ -36,15 +33,15 @@ import org.osgi.service.jdbc.DataSourceFactory;
 class TwoDatabases {
 
     private final TransactionManager transactionManager;
-    private final XADataSource[] xaDataSources = new XADataSource[2];
+    private final DataSource[] jtaDataSources = new DataSource[2];
     private final DataSource[] dataSources = new DataSource[2];
 
-    TwoDatabases(Object transactionManager, Object dataSourceFactory, String name) throws SQLException {
-        DataSourceFactory factory = (DataSourceFactory) dataSourceFactory;
+    TwoDatabases(Object transactionManager, JtaDataSources factory, Object service, String name) throws Exception {
+        DataSourceFactory dataSourceFactory = (DataSourceFactory) service;
         this.transactionManager = (TransactionManager) transactionManager;
         for (int i = 0; i < 2; i++) {
-            xaDataSources[i] = factory.createXADataSource(url(name + i));
-            dataSources[i] = factory.createDataSource(url(name + i));
+            dataSources[i] = dataSourceFactory.createDataSource(url(name + i));
+            jtaDataSources[i] = factory.create(name + i, dataSources[i], dataSourceFactory.createXADataSource(url(name + i)));
             try (Connection connection = dataSources[i].getConnection(); Statement statement = connection.createStatement()) {
                 statement.execute("create table item (id identity)");
             }
@@ -52,14 +49,10 @@ class TwoDatabases {
     }
 
     void insert(boolean commit) throws Exception {
-        XAConnection[] connections = new XAConnection[2];
         transactionManager.begin();
         try {
-            for (int i = 0; i < 2; i++) {
-                connections[i] = xaDataSources[i].getXAConnection();
-                transactionManager.getTransaction().enlistResource(
-                        new WrapperNamedXAResource(connections[i].getXAResource(), "database" + i));
-                try (Statement statement = connections[i].getConnection().createStatement()) {
+            for (DataSource dataSource : jtaDataSources) {
+                try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
                     statement.executeUpdate("insert into item default values");
                 }
             }
@@ -68,11 +61,6 @@ class TwoDatabases {
                 transactionManager.commit();
             } else {
                 transactionManager.rollback();
-            }
-            for (XAConnection connection : connections) {
-                if (connection != null) {
-                    connection.close();
-                }
             }
         }
     }

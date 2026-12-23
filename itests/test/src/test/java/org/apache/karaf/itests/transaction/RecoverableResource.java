@@ -23,15 +23,10 @@ import javax.transaction.xa.XAException;
 import javax.transaction.xa.XAResource;
 import javax.transaction.xa.Xid;
 
-import jakarta.transaction.TransactionManager;
-import org.apache.geronimo.transaction.manager.NamedXAResource;
-import org.apache.geronimo.transaction.manager.NamedXAResourceFactory;
-import org.apache.geronimo.transaction.manager.RecoverableTransactionManager;
-
 /**
  * Keeps prepared transactions until they are committed. Commit fails while it is not available.
  */
-class RecoverableResource implements NamedXAResource {
+class RecoverableResource implements XAResource {
 
     private final String name;
     private final List<Xid> prepared = new ArrayList<>();
@@ -40,33 +35,6 @@ class RecoverableResource implements NamedXAResource {
 
     RecoverableResource(String name) {
         this.name = name;
-    }
-
-    static void commit(Object service, RecoverableResource... resources) throws Exception {
-        TransactionManager transactionManager = (TransactionManager) service;
-        transactionManager.begin();
-        for (RecoverableResource resource : resources) {
-            transactionManager.getTransaction().enlistResource(resource);
-        }
-        transactionManager.commit();
-    }
-
-    static void recover(Object service, RecoverableResource resource) {
-        ((RecoverableTransactionManager) service).registerNamedXAResourceFactory(new NamedXAResourceFactory() {
-            @Override
-            public String getName() {
-                return resource.getName();
-            }
-
-            @Override
-            public NamedXAResource getNamedXAResource() {
-                return resource;
-            }
-
-            @Override
-            public void returnNamedXAResource(NamedXAResource namedXAResource) {
-            }
-        });
     }
 
     synchronized void setUnavailable() {
@@ -86,8 +54,7 @@ class RecoverableResource implements NamedXAResource {
         return committed;
     }
 
-    @Override
-    public String getName() {
+    String getName() {
         return name;
     }
 

@@ -16,23 +16,16 @@
  */
 package org.apache.karaf.itests.transaction;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
 
 import javax.sql.DataSource;
-import javax.sql.XAConnection;
-import javax.sql.XADataSource;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.transaction.Status;
-import jakarta.transaction.Synchronization;
 import jakarta.transaction.TransactionManager;
-import org.apache.geronimo.transaction.manager.WrapperNamedXAResource;
 import org.apache.karaf.itests.persistence.Booking;
 import org.apache.karaf.itests.persistence.BookingPersistence;
 import org.osgi.service.jdbc.DataSourceFactory;
@@ -46,7 +39,7 @@ class JtaPersistence {
     private final DataSource dataSource;
     private final EntityManagerFactory factory;
 
-    JtaPersistence(Object transactionManager, Object service, String name) throws Exception {
+    JtaPersistence(Object transactionManager, JtaDataSources jtaDataSources, Object service, String name) throws Exception {
         DataSourceFactory dataSourceFactory = (DataSourceFactory) service;
         this.transactionManager = (TransactionManager) transactionManager;
         dataSource = dataSourceFactory.createDataSource(TwoDatabases.url(name));
@@ -54,7 +47,7 @@ class JtaPersistence {
             statement.execute("create table BOOKING (id bigint primary key, flight varchar(255))");
         }
         factory = BookingPersistence.createFactory("org.apache.openjpa.persistence.PersistenceProviderImpl",
-                enlisting(dataSourceFactory.createXADataSource(TwoDatabases.url(name))), dataSource,
+                jtaDataSources.create(name, dataSource, dataSourceFactory.createXADataSource(TwoDatabases.url(name))), dataSource,
                 Map.of("openjpa.RuntimeUnenhancedClasses", "supported", "openjpa.DynamicEnhancementAgent", "false",
                         "openjpa.ManagedRuntime", "org.apache.openjpa.ee.OSGiManagedRuntime"));
     }
@@ -85,48 +78,6 @@ class JtaPersistence {
 
     void close() {
         factory.close();
-    }
-
-    /**
-     * A data source which enlists its connections in the current transaction.
-     */
-    private DataSource enlisting(XADataSource xaDataSource) {
-        return (DataSource) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {DataSource.class}, (proxy, method, args) -> {
-            if (method.getName().equals("getConnection")) {
-                return transactionManager.getStatus() == Status.STATUS_ACTIVE ? enlist(xaDataSource.getXAConnection()) : dataSource.getConnection();
-            }
-            return method.invoke(dataSource, args);
-        });
-    }
-
-    private Connection enlist(XAConnection xaConnection) throws Exception {
-        transactionManager.getTransaction().enlistResource(new WrapperNamedXAResource(xaConnection.getXAResource(), "booking"));
-        transactionManager.getTransaction().registerSynchronization(new Synchronization() {
-            @Override
-            public void beforeCompletion() {
-            }
-
-            @Override
-            public void afterCompletion(int status) {
-                try {
-                    xaConnection.close();
-                } catch (SQLException e) {
-                    throw new IllegalStateException(e);
-                }
-            }
-        });
-        Connection connection = xaConnection.getConnection();
-        return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Connection.class}, (proxy, method, args) -> {
-            if (method.getName().equals("close")) {
-                // closed once the transaction is completed
-                return null;
-            }
-            try {
-                return method.invoke(connection, args);
-            } catch (InvocationTargetException e) {
-                throw e.getCause();
-            }
-        });
     }
 
 }

@@ -95,3 +95,9 @@ If you use `transaction-manager-atomikos`, its configuration PID is `org.ops4j.p
 ----
 com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
 ----
+
+Any other `com.atomikos.*` property can be added to this configuration.
+
+Atomikos only accepts XA resources it can recover, so use its own data sources (`com.atomikos.jdbc.AtomikosDataSourceBean`) and JMS connection factories (`com.atomikos.jms.AtomikosConnectionFactoryBean`) in transactions. Close them and create them again if the transaction manager is restarted.
+
+When the transaction manager stops, it waits for the active transactions, up to `com.atomikos.icatch.max_timeout` (5 minutes by default).
