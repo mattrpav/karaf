@@ -16,9 +16,6 @@
  */
 package org.apache.karaf.services.transaction.atomikos.internal;
 
-import java.util.Collections;
-import java.util.Dictionary;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 
@@ -30,13 +27,12 @@ import jakarta.transaction.TransactionManager;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.UserTransaction;
 
-import org.apache.karaf.util.tracker.BaseActivator;
+import org.apache.karaf.util.tracker.LegacyPidActivator;
 import org.apache.karaf.util.tracker.annotation.Managed;
 import org.apache.karaf.util.tracker.annotation.ProvideService;
 import org.apache.karaf.util.tracker.annotation.RequireService;
 import org.apache.karaf.util.tracker.annotation.Services;
 import org.osgi.service.cm.ConfigurationAdmin;
-import org.osgi.service.cm.ManagedService;
 
 /**
  * Registers the Atomikos transaction manager. The PID and the properties are the ones of Pax TransX.
@@ -50,20 +46,25 @@ import org.osgi.service.cm.ManagedService;
         }
 )
 @Managed(Activator.PID)
-public class Activator extends BaseActivator implements ManagedService {
+public class Activator extends LegacyPidActivator {
 
-    static final String PID = "org.ops4j.pax.transx.tm.atomikos";
+    static final String PID = "org.apache.karaf.transaction.atomikos";
+    private static final String LEGACY_PID = "org.ops4j.pax.transx.tm.atomikos";
 
     private static final String PREFIX = "com.atomikos.";
 
     private volatile UserTransactionServiceImp service;
 
+    public Activator() {
+        super(PID, LEGACY_PID, PREFIX);
+    }
+
     @Override
     protected void doStart() throws Exception {
-        ensureStartupConfiguration(PID);
+        Map<String, Object> configuration = loadConfiguration();
 
         Properties properties = new Properties();
-        properties.putAll(toMap(getConfiguration()));
+        configuration.forEach((key, value) -> properties.setProperty(key, value.toString()));
 
         // Atomikos loads its services and its default properties with the context class loader
         ClassLoader original = Thread.currentThread().getContextClassLoader();
@@ -92,26 +93,6 @@ public class Activator extends BaseActivator implements ManagedService {
             // waits for the active transactions
             current.shutdown(false);
         }
-    }
-
-    @Override
-    public void updated(Dictionary<String, ?> properties) {
-        // restarting breaks the active transactions, ignore the other properties (such as the file name)
-        if (getConfiguration() == null || !toMap(getConfiguration()).equals(toMap(properties))) {
-            super.updated(properties);
-        }
-    }
-
-    private static Map<String, String> toMap(Dictionary<String, ?> properties) {
-        Map<String, String> map = new HashMap<>();
-        if (properties != null) {
-            for (String key : Collections.list(properties.keys())) {
-                if (key.startsWith(PREFIX)) {
-                    map.put(key, properties.get(key).toString());
-                }
-            }
-        }
-        return map;
     }
 
 }

@@ -36,7 +36,7 @@
 
     <feature name="transaction-manager-geronimo" description="Geronimo Transaction Manager" version="${geronimo.transaction.manager.version}">
         <details>JTA implementation provided by Apache Geronimo</details>
-        <config name="org.ops4j.pax.transx.tm.geronimo">
+        <config name="org.apache.karaf.transaction.geronimo">
 ################################################################################
 #
 #    Licensed to the Apache Software Foundation (ASF) under one or more
@@ -108,7 +108,7 @@ com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
 
     <feature name="transaction-manager-atomikos" description="Atomikos Transaction Manager" version="${atomikos.version}">
         <details>JTA implementation provided by Atomikos</details>
-        <config name="org.ops4j.pax.transx.tm.atomikos">
+        <config name="org.apache.karaf.transaction.atomikos">
 ################################################################################
 #
 #    Licensed to the Apache Software Foundation (ASF) under one or more

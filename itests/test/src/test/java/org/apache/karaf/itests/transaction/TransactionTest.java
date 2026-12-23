@@ -16,9 +16,12 @@
  */
 package org.apache.karaf.itests.transaction;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.Hashtable;
+import java.util.Map;
 import java.util.Objects;
 
 import javax.sql.DataSource;
@@ -37,6 +40,7 @@ import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -70,12 +74,12 @@ public class TransactionTest extends BaseTest {
 
     @Test
     public void restartOnChange() throws Exception {
-        restartOnChange("transaction", "org.ops4j.pax.transx.tm.geronimo", "org.apache.geronimo.tm.timeout", "300");
+        restartOnChange("transaction", "org.apache.karaf.transaction.geronimo", "org.apache.geronimo.tm.timeout", "300");
     }
 
     @Test
     public void atomikosRestartOnChange() throws Exception {
-        restartOnChange("transaction-manager-atomikos", "org.ops4j.pax.transx.tm.atomikos",
+        restartOnChange("transaction-manager-atomikos", "org.apache.karaf.transaction.atomikos",
                 "com.atomikos.icatch.default_jta_timeout", "20000");
     }
 
@@ -93,6 +97,44 @@ public class TransactionTest extends BaseTest {
             Thread.sleep(500);
         }
         assertNotSame(transactionManager, getOsgiService(TRANSACTION_MANAGER, null, 30000));
+    }
+
+    @Test
+    public void legacyConfiguration() throws Exception {
+        legacyConfiguration("transaction", "org.ops4j.pax.transx.tm.geronimo", Map.of(
+                "org.apache.geronimo.tm.recoverable", "true",
+                "org.apache.geronimo.tm.howl.maxBlocksPerFile", "512",
+                "org.apache.geronimo.tm.howl.logFileDir", data("legacy").toString()), data("txlog"));
+    }
+
+    @Test
+    public void atomikosLegacyConfiguration() throws Exception {
+        legacyConfiguration("transaction-manager-atomikos", "org.ops4j.pax.transx.tm.atomikos", Map.of(
+                "com.atomikos.icatch.log_base_dir", data("legacy").toString()), data("atomikos"));
+    }
+
+    private void legacyConfiguration(String feature, String pid, Map<String, String> properties, Path directory) throws Exception {
+        Configuration configuration = getOsgiService(ConfigurationAdmin.class).getConfiguration(pid, null);
+        configuration.update(new Hashtable<>(properties));
+        installAndAssertFeature(feature);
+        Object transactionManager = getOsgiService(TRANSACTION_MANAGER, null, 30000);
+        assertTrue(Files.isDirectory(data("legacy")));
+
+        // the configuration installed by the feature does not replace the legacy one
+        Thread.sleep(3000);
+        assertSame(transactionManager, getOsgiService(TRANSACTION_MANAGER, null, 30000));
+        assertFalse(Files.exists(directory));
+
+        configuration.delete();
+        for (int i = 0; i < 60 && isCurrent(transactionManager); i++) {
+            Thread.sleep(500);
+        }
+        assertNotSame(transactionManager, getOsgiService(TRANSACTION_MANAGER, null, 30000));
+        assertTrue(Files.isDirectory(directory));
+    }
+
+    private static Path data(String name) {
+        return Path.of(System.getProperty("karaf.data"), name);
     }
 
     private boolean isCurrent(Object transactionManager) {
@@ -166,7 +208,7 @@ public class TransactionTest extends BaseTest {
     @Test
     public void atomikosRecovery() throws Exception {
         // short timeouts, the recovery starts once the transaction has expired
-        Configuration configuration = getOsgiService(ConfigurationAdmin.class).getConfiguration("org.ops4j.pax.transx.tm.atomikos", null);
+        Configuration configuration = getOsgiService(ConfigurationAdmin.class).getConfiguration("org.apache.karaf.transaction.atomikos", null);
         Dictionary<String, Object> properties = new Hashtable<>();
         properties.put("com.atomikos.icatch.log_base_dir", System.getProperty("karaf.data") + "/atomikos");
         properties.put("com.atomikos.icatch.default_jta_timeout", "2000");

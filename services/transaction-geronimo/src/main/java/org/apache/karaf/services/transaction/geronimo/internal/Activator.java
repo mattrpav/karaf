@@ -18,10 +18,6 @@ package org.apache.karaf.services.transaction.geronimo.internal;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import java.util.Dictionary;
-import java.util.HashMap;
-import java.util.Map;
 
 import jakarta.transaction.TransactionManager;
 import jakarta.transaction.TransactionSynchronizationRegistry;
@@ -34,13 +30,12 @@ import org.apache.geronimo.transaction.manager.RecoverableTransactionManager;
 import org.apache.geronimo.transaction.manager.TransactionLog;
 import org.apache.geronimo.transaction.manager.XidFactory;
 import org.apache.geronimo.transaction.manager.XidFactoryImpl;
-import org.apache.karaf.util.tracker.BaseActivator;
+import org.apache.karaf.util.tracker.LegacyPidActivator;
 import org.apache.karaf.util.tracker.annotation.Managed;
 import org.apache.karaf.util.tracker.annotation.ProvideService;
 import org.apache.karaf.util.tracker.annotation.RequireService;
 import org.apache.karaf.util.tracker.annotation.Services;
 import org.osgi.service.cm.ConfigurationAdmin;
-import org.osgi.service.cm.ManagedService;
 
 /**
  * Registers the Geronimo transaction manager. The PID and the properties are the ones of Pax TransX.
@@ -55,9 +50,10 @@ import org.osgi.service.cm.ManagedService;
         }
 )
 @Managed(Activator.PID)
-public class Activator extends BaseActivator implements ManagedService {
+public class Activator extends LegacyPidActivator {
 
-    static final String PID = "org.ops4j.pax.transx.tm.geronimo";
+    static final String PID = "org.apache.karaf.transaction.geronimo";
+    private static final String LEGACY_PID = "org.ops4j.pax.transx.tm.geronimo";
 
     private static final String PREFIX = "org.apache.geronimo.tm.";
     private static final String HOWL = PREFIX + "howl.";
@@ -66,16 +62,20 @@ public class Activator extends BaseActivator implements ManagedService {
 
     private volatile HOWLLog log;
 
+    public Activator() {
+        super(PID, LEGACY_PID, PREFIX);
+    }
+
     @Override
     protected void doStart() throws Exception {
-        ensureStartupConfiguration(PID);
+        loadConfiguration();
 
         int timeout = getInt(PREFIX + "timeout", 600);
         if (timeout <= 0) {
             throw new IllegalArgumentException(PREFIX + "timeout must be greater than zero");
         }
-        // recovery only handles transactions with the same id
-        String tmId = getString(PREFIX + "tmid", PID);
+        // recovery only handles transactions with the same id, keep the one of the existing logs
+        String tmId = getString(PREFIX + "tmid", LEGACY_PID);
         XidFactory xidFactory = new XidFactoryImpl(
                 tmId.substring(0, Math.min(tmId.length(), MAX_TM_ID_LENGTH)).getBytes(StandardCharsets.UTF_8));
 
@@ -132,26 +132,6 @@ public class Activator extends BaseActivator implements ManagedService {
                 logger.warn("Error closing the transaction log", e);
             }
         }
-    }
-
-    @Override
-    public void updated(Dictionary<String, ?> properties) {
-        // restarting breaks the active transactions, ignore the other properties (such as the file name)
-        if (getConfiguration() == null || !toMap(getConfiguration()).equals(toMap(properties))) {
-            super.updated(properties);
-        }
-    }
-
-    private static Map<String, String> toMap(Dictionary<String, ?> properties) {
-        Map<String, String> map = new HashMap<>();
-        if (properties != null) {
-            for (String key : Collections.list(properties.keys())) {
-                if (key.startsWith(PREFIX)) {
-                    map.put(key, properties.get(key).toString());
-                }
-            }
-        }
-        return map;
     }
 
 }
