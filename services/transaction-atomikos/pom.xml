@@ -92,6 +92,10 @@
                 <configuration>
                     <instructions>
                         <Export-Package>
+                            com.atomikos.datasource;version=${atomikos.version},
+                            com.atomikos.datasource.xa;version=${atomikos.version},
+                            com.atomikos.icatch;version=${atomikos.version},
+                            com.atomikos.icatch.config;version=${atomikos.version},
                             com.atomikos.icatch.jta*;version=${atomikos.version},
                             com.atomikos.jdbc;version=${atomikos.version},
                             com.atomikos.jdbc.nonxa;version=${atomikos.version},

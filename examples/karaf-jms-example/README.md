@@ -59,7 +59,7 @@ Then, you can install the `karaf-jms-example-connectionfactory` feature:
 karaf@root()> feature:install karaf-jms-example-connectionfactory
 ```
 
-This feature is the "client" part: it uses the Karaf `jms` feature and related (like `pax-jms`) to create a `ConnectionFactory` service to the embedded ActiveMQ instance.
+This feature is the "client" part: it uses the Karaf `jms` feature to create a `ConnectionFactory` service to the embedded ActiveMQ instance.
 
 Finally, the `karaf-jms-example-command` feature installs a shell commands bundle:
 

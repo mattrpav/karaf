@@ -16,37 +16,40 @@
  */
 package org.apache.karaf.jms.internal;
 
-import jakarta.jms.Connection;
-import jakarta.jms.ConnectionMetaData;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
+import jakarta.jms.Connection;
+import jakarta.jms.JMSException;
+import org.apache.activemq.jms.pool.PooledConnection;
+
 class ActiveMQDestinationSourceFactory implements DestinationSource.Factory {
 
     @Override
     public DestinationSource create(Connection connection) {
         try {
-            ConnectionMetaData cmd = connection.getMetaData();
-            if (cmd.getJMSProviderName().equals("ActiveMQ") && (cmd.getProviderVersion().startsWith("5.") || cmd.getProviderVersion().startsWith("6."))) {
-                return type -> getNames(connection, type);
-            }
-        } catch (Throwable t) {
-            // Ignore
+            // not checked with the version of the provider, it is not available with the OSGi bundle of ActiveMQ
+            Method getDestinationSource = client(connection).getClass().getMethod("getDestinationSource");
+            return type -> getNames(connection, getDestinationSource, type);
+        } catch (Exception e) {
+            // not ActiveMQ
+            return null;
         }
-        return null;
     }
 
-    private List<String> getNames(Connection connection, DestinationSource.DestinationType type) {
+    private static Connection client(Connection connection) throws JMSException {
+        return connection instanceof PooledConnection ? ((PooledConnection) connection).getConnection() : connection;
+    }
+
+    private List<String> getNames(Connection connection, Method getDestinationSource, DestinationSource.DestinationType type) {
         try {
             // Start the connection so advisory message consumers can receive
             connection.start();
 
-            // Call connection.getDestinationSource() via reflection (public method)
-            Method getDestinationSource = connection.getClass().getMethod("getDestinationSource");
-            Object destSource = getDestinationSource.invoke(connection);
+            Object destSource = getDestinationSource.invoke(client(connection));
 
             String methodName = type == DestinationSource.DestinationType.Queue ? "getQueues" : "getTopics";
             Method getter = destSource.getClass().getMethod(methodName);

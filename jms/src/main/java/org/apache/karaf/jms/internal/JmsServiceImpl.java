@@ -41,6 +41,7 @@ import java.util.stream.Collectors;
 public class JmsServiceImpl implements JmsService {
 
     public static final String FACTORY_PID = "org.apache.karaf.jms";
+    public static final String LEGACY_FACTORY_PID = "org.ops4j.connectionfactory";
 
     private BundleContext bundleContext;
     private ConfigurationAdmin configAdmin;
@@ -52,7 +53,7 @@ public class JmsServiceImpl implements JmsService {
 
     @Override
     public void create(String name, String type, String url) throws Exception {
-        create(name, type, url, null, null, "jmspooled");
+        create(name, type, url, null, null, FactoryConfiguration.POOL);
     }
 
     @Override
@@ -87,7 +88,8 @@ public class JmsServiceImpl implements JmsService {
 
     @Override
     public void delete(String name) throws Exception {
-        String filter = String.format("(&(service.factoryPid=%s)(name=%s))", FACTORY_PID, escapeFilterValue(name));
+        String filter = String.format("(&(|(service.factoryPid=%s)(service.factoryPid=%s))(name=%s))",
+                FACTORY_PID, LEGACY_FACTORY_PID, escapeFilterValue(name));
         Configuration[] configs = configAdmin.listConfigurations(filter);
         if (configs != null) {
             for (Configuration config : configs) {
@@ -183,7 +185,7 @@ public class JmsServiceImpl implements JmsService {
      * Escapes a value used in an OSGi filter, so that it is matched literally (OSGi Core, Filter Syntax):
      * '\', '*', '(' and ')' are preceded by a backslash.
      */
-    private static String escapeFilterValue(String value) {
+    static String escapeFilterValue(String value) {
         if (value == null) {
             return null;
         }

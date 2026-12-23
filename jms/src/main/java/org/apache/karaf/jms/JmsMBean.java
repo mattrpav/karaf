@@ -38,8 +38,8 @@ public interface JmsMBean {
      * Create a JMS connection factory.
      *
      * @param name The JMS connection factory name.
-     * @param type The JMS connection factory type (ActiveMQ or WebsphereMQ).
-     * @param url The JMS connection factory URL. NB: when type is WebsphereMQ, the URL has the format host/port/queuemanager/channel.
+     * @param type The JMS connection factory type (activemq, artemis, or the type of another provider).
+     * @param url The JMS connection factory URL.
      * @throws MBeanException If the MBean fails.
      */
     void create(String name, String type, String url) throws MBeanException;
@@ -48,11 +48,11 @@ public interface JmsMBean {
      * Create a JMS connection factory.
      *
      * @param name The JMS connection factory name.
-     * @param type The JMS connection factory type (ActiveMQ or WebsphereMQ).
-     * @param url The JMS connection factory URL. NB: when type is WebsphereMQ, the URL has the format host/port/queuemanager/channel.
+     * @param type The JMS connection factory type (activemq, artemis, or the type of another provider).
+     * @param url The JMS connection factory URL.
      * @param username The JMS connection factory authentication username.
      * @param password The JMS connection factory authentication password.
-     * @param pool The JMS connection factory pooling to use.
+     * @param pool The pool to use (activemq), or null for no pool.
      * @throws MBeanException If the MBean fails.
      */
     void create(String name, String type, String url, String username, String password, String pool) throws MBeanException;

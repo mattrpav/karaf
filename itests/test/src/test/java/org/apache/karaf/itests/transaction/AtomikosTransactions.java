@@ -27,6 +27,7 @@ import javax.sql.XADataSource;
 
 import com.atomikos.jdbc.AtomikosDataSourceBean;
 import jakarta.transaction.TransactionManager;
+import org.apache.karaf.itests.jms.Broker;
 import org.osgi.service.jdbc.DataSourceFactory;
 
 /**
@@ -59,6 +60,23 @@ class AtomikosTransactions implements JtaDataSources {
             }
         }
         transactionManager.commit();
+    }
+
+    /**
+     * Sends a message in a transaction which can't be completed.
+     */
+    void send(Object connectionFactory, String text, DataSource dataSource) throws Exception {
+        transactionManager.begin();
+        Broker.send(connectionFactory, text);
+        try (Connection connection = dataSource.getConnection()) {
+            // a statement enlists the resource
+            connection.createStatement().close();
+        }
+        try {
+            transactionManager.commit();
+        } catch (Exception e) {
+            // the broker is not available
+        }
     }
 
     /**

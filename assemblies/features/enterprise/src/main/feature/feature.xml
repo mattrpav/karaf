@@ -305,8 +305,10 @@ tables = viewer
 
     <feature name="jms" description="JMS service and commands" version="${project.version}">
         <details>JMS support providing service, commands, and MBean.</details>
-        <feature>transaction</feature>
+        <feature version="[2.0,3)">transaction-api</feature>
         <bundle dependency="true">mvn:jakarta.jms/jakarta.jms-api/3.1.0</bundle>
+        <bundle dependency="true">mvn:org.apache.commons/commons-pool2/${commons-pool2.version}</bundle>
+        <bundle dependency="true">mvn:org.apache.activemq/activemq-jms-pool/${activemq.version}</bundle>
         <bundle>mvn:org.apache.karaf.jms/org.apache.karaf.jms.core/${project.version}</bundle>
         <conditional>
             <condition>shell</condition>
@@ -336,8 +338,8 @@ tables = viewer
 # For an explanation of the syntax of this file, see the file:
 #   org.apache.karaf.command.acl.system.cfg
 #
-# 'create' stores a user-supplied broker URL into a pax-jms-config factory
-# configuration that is turned into a live ConnectionFactory, so it is restricted
+# 'create' stores a user-supplied broker URL into a configuration
+# that is turned into a live ConnectionFactory, so it is restricted
 # to 'admin', consistent with jdbc:ds-create and config:install. 'delete' removes a
 # connection factory. 'send', 'consume' and 'move' write to / destructively read
 # from broker destinations. All of these are restricted to 'admin'. The read-only

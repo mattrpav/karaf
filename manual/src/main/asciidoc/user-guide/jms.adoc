@@ -30,7 +30,7 @@ It means that you have to install a JMS broker itself.
 This JMS broker can be available:
 
 * outside of Apache Karaf, as a standalone broker. In that case, Apache Karaf JMS will remotely connect to the JMS broker.
- For instance, you can use this topology with Apache ActiveMQ or IBM WebsphereMQ.
+ For instance, you can use this topology with Apache ActiveMQ or Apache Artemis.
 * embedded in Apache Karaf. With this topology, Apache Karaf itself provides a JMS broker service. Apache ActiveMQ provides
  a native support in Apache Karaf.
 
@@ -52,13 +52,77 @@ and perform JMS operations (send or consume messages, get information about a JM
 
 This JMS OSGi service can be manipulated programmatically (see the developer guide for details), using the `jms:*` commands, or using the JMS MBean.
 
+===== Connection factories
+
+The `jms` feature creates a `jakarta.jms.ConnectionFactory` service for each `etc/org.apache.karaf.jms-[name].cfg` file.
+For instance, `etc/org.apache.karaf.jms-test.cfg`:
+
+----
+name = test
+osgi.jndi.service.name = jms/test
+type = activemq
+url = tcp://localhost:61616
+user = karaf
+password = $[secret:broker.password]
+pool = activemq
+pool.maxConnections = 5
+jms.useAsyncSend = true
+----
+
+* `name` is the name of the connection factory. It is also a property of the service.
+* `osgi.jndi.service.name` is the JNDI name of the service. The default is the value of `name`.
+* `type` is the JMS client, `activemq` or `artemis`.
+* `url`, `user` and `password` are used to connect to the broker.
+* `pool` enables the pool. The only pool is `activemq` (the `activemq-jms-pool` library, it also works with other brokers).
+ Without this property, the connections are not pooled.
+* `pool.*` are properties of the pool, for instance `pool.maxConnections`, `pool.idleTimeout` and `pool.maximumActiveSessionPerConnection`.
+* `jms.*` are properties of the connection factory of the client, for instance `jms.useAsyncSend` with Apache ActiveMQ.
+* `xa` is `true` to use the connection factory in JTA transactions, see below.
+
+All the properties are added to the service, except the password. To keep the password out of the configuration as well,
+store it in a file and use `$[secret:...]`, see the configuration section. Encrypted values (`ENC(...)`) are not supported.
+
+The JMS client has to be installed, for instance with the `activemq-client` feature. The connection factory is registered once the client is available.
+
+A bundle can support another JMS client by registering an `org.apache.karaf.jms.ConnectionFactoryProvider` service with the `type` property.
+
+====== Configurations of previous versions
+
+The `org.ops4j.connectionfactory-[name].cfg` files used with Pax JMS are deprecated but still supported.
+To migrate, rename the file to `org.apache.karaf.jms-[name].cfg`.
+
+* All the values of `pool` (`pooledjms`, `transx`, `narayana`) use the `activemq` pool.
+* The `ENC(...)` values have to be replaced.
+* IBM MQ is not supported. It needs a `ConnectionFactoryProvider`.
+
+====== Transactions
+
+To send and receive messages in JTA transactions, install a transaction manager and set `xa`:
+
+----
+karaf@root()> feature:install transaction
+----
+
+----
+name = test
+type = activemq
+url = tcp://localhost:61616
+pool = activemq
+xa = true
+----
+
+The connection factory is registered once the transaction manager is available. Sessions created in a transaction take part in it.
+If Karaf or the broker stops during the commit, the transaction is completed once both are available again.
+The `name` (or `osgi.jndi.service.name`) identifies the broker in the transaction log, so it must be unique, and must not change while there are unfinished transactions.
+
+This works with the Geronimo (`transaction`) and Atomikos (`transaction-manager-atomikos`) transaction managers.
+
 ===== Commands
 
 ====== `jms:create`
 
-The `jms:create` command creates a JMS connection factory in the Apache Karaf container. It automatically creates a
-blueprint XML file in the `deploy` folder containing the JMS connection factory definition corresponding
-to the type that you mentioned.
+The `jms:create` command creates a JMS connection factory in the Apache Karaf container. It creates
+an `org.apache.karaf.jms` configuration, see above.
 
 The `jms:create` command accepts different arguments and options:
 
@@ -79,15 +143,15 @@ ARGUMENTS
 
 OPTIONS
         -t, --type
-                The JMS connection factory type (ActiveMQ, Artemis or WebsphereMQ)
+                The JMS connection factory type (activemq, artemis, or the type of another provider)
                 (defaults to activemq)
         --pool
                 The pool mechanism to use for this connection factory
-                (defaults to pooledjms)
+                (defaults to activemq)
         --help
                 Display this help message
         --url
-                URL of the JMS broker. For WebsphereMQ type, the URL is hostname/port/queuemanager/channel
+                URL of the JMS broker.
                 (defaults to tcp://localhost:61616)
         -p, --password
                 Password to connect to the JMS broker
@@ -99,47 +163,27 @@ OPTIONS
 
 ----
 
-* the `name` argument is required. It's the name of the JMS connection factory. The name is used to identify the connection factory, and to create the connection factory definition file (`deploy/connectionfactory-[name].xml`).
-* the `-t` (`--type`) option is required. It's the type of the JMS connection factory (`activemq`, `artemis`, or `webspheremq`). If you want to use another type of JMS connection factory, you can create the `deploy/connectionfactory-[name].xml` file by hand (using one as template).
-* the `--url` option is required. It's the URL used by the JMS connection factory to connect to the broker. If the type is `activemq` or `artemis`, the URL looks like `tcp://localhost:61616`. If the type is `webspheremq`, the URL looks like `host/port/queuemanager/channel`.
+* the `name` argument is required. It's the name of the JMS connection factory.
+* the `-t` (`--type`) option is the type of the JMS connection factory (`activemq` by default, or `artemis`).
+* the `--url` option is the URL used by the JMS connection factory to connect to the broker, like `tcp://localhost:61616`.
 * the `-u` (`--username`) option is optional (karaf by default). In the case of the broker requires authentication, it's the username used.
 * the `-p` (`--password`) option is optional (karaf by default). In the case of the broker requires authentication, it's the password used.
-* the `--pool` option is optional (`pooledjms` by default). It allows you to define the pooling framework you want to use: pooledjms, narayana, transx.
-
+* the `--pool` option is optional (`activemq` by default). It's the pool used for the connections.
 
 For instance, to create a JMS connection factory for a Apache ActiveMQ broker, you can do:
 
 ----
-karaf@root()> feature:install pax-jms-activemq
+karaf@root()> feature:install activemq-client
 karaf@root()> jms:create -t activemq --url tcp://localhost:61616 test
 ----
 
 [NOTE]
 ====
-When you use ActiveMQ, Karaf uses `transx` as connection factory pooling framework.
-====
-
-[NOTE]
-====
 The `jms:create` command doesn't install any feature or bundle providing the JMS connection factory classes (and dependencies).
-You have to install the required features (for instance `activemq-broker` feature for Apache ActiveMQ), or bundles (for IBM WebsphereMQ) providing the JMS connection factory packages and classes.
+You have to install the required features (for instance the `activemq-client` or `activemq-broker` feature for Apache ActiveMQ).
 ====
 
-In the previous example, we assume that you previously installed the `activemq-broker` feature.
-
-We can see the created JMS connection factory:
-
-----
-karaf@root()> la
-...
-151 | Active   |  80 | 0.0.0                 | connectionfactory-test.xml
-----
-
-The `connectionfactory-test.xml` file has been created in the `deploy` folder.
-
-By default, the `jms:create` command constructs a JNDI name for the connection factory: `/jms/[name]`.
-
-It means that the connection factory name to use for the other `jms:*` commands is `/jms/[name]`.
+The JNDI name of the connection factory is `jms/[name]`. The other `jms:*` commands accept both names, for instance `jms/test` and `test`.
 
 ====== `jms:delete`
 
@@ -157,7 +201,7 @@ The `jms:connectionfactories` command lists the JMS connection factories:
 karaf@root()> jms:connectionfactories 
 JMS Connection Factory
 ----------------------
-/jms/test     
+jms/test
 ----
 
 ====== `jms:info`
@@ -165,7 +209,7 @@ JMS Connection Factory
 The `jms:info` command provides details about the JMS connection factory:
 
 ----
-karaf@root()> jms:info /jms/test
+karaf@root()> jms:info jms/test
 Property | Value
 -------------------
 product  | ActiveMQ
@@ -181,13 +225,13 @@ If the JMS broker requires authentication, you can use the `-u` (`--username`) a
 The `jms:queues` command lists the JMS queues available on a JMS broker. For instance:
 
 ----
-karaf@root()> jms:queues /jms/test
+karaf@root()> jms:queues jms/test
 JMS Queues
 ----------
 MyQueue
 ----
 
-where `/jms/test` is the name of the JMS connection factory.
+where `jms/test` is the name of the JMS connection factory.
 
 If the JMS broker requires authentication, you can use the `-u` (`--username`) and `-p` (`--password`) options.
 
@@ -202,13 +246,13 @@ For now, the command works only with Apache ActiveMQ.
 The `jms:topics` command lists the JMS topics available on a JMS broker. For instance:
 
 ----
-karaf@root()> jms:topics /jms/test
+karaf@root()> jms:topics jms/test
 JMS Topics
 ----------
 MyTopic
 ----
 
-where `/jms/test` is the name of the JMS connection factory.
+where `jms/test` is the name of the JMS connection factory.
 
 If the JMS broker requires authentication, you can use the `-u` (`--username`) and `-p` (`--password`) options.
 
@@ -225,7 +269,7 @@ The `jms:send` command sends a message to a given JMS queue.
 For instance, to send a message containing `Hello World` in the `MyQueue` queue, you can do:
 
 ----
-karaf@root()> jms:send /jms/test MyQueue "Hello World"
+karaf@root()> jms:send jms/test MyQueue "Hello World"
 ----
 
 If the JMS broker requires authentication, you can use the `-u` (`--username`) and `-p` (`--password`) options.
@@ -237,7 +281,7 @@ The `jms:consume` command consumes messages from a JMS queue.
 For instance, to consume all messages from `MyQueue`, you can do:
 
 ----
-karaf@root()> jms:consume /jms/test MyQueue
+karaf@root()> jms:consume jms/test MyQueue
 2 message(s) consumed
 ----
 
@@ -258,7 +302,7 @@ The `jms:count` command counts the number of pending messages into a JMS queue.
 For instance, if you want to know the number of messages on `MyQueue`, you can do:
 
 ----
-karaf@root()> jms:count /jms/test MyQueue
+karaf@root()> jms:count jms/test MyQueue
 Messages Count
 --------------
 8
@@ -273,7 +317,7 @@ The `jms:browse` command browses a JMS queue and display details about messages.
 For instance, to browse the `MyQueue` queue:
 
 ----
-karaf@root()> jms:browse /jms/test MyQueue
+karaf@root()> jms:browse jms/test MyQueue
 Message ID                              | Content        | Charset | Type | Correlation ID | Delivery Mode | Destination     | Expiration | Priority | Redelivered | ReplyTo | Timestamp
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ID:vostro-59602-1387462183019-3:1:1:1:1 | Hello World    | UTF-8   |      |                | Persistent    | queue://MyQueue | Never      | 4        | false       |         | Thu Dec 19 15:10:12 CET 2013
@@ -284,7 +328,7 @@ ID:vostro-59602-1387462183019-3:3:1:1:1 | Hello Karaf    | UTF-8   |      |     
 By default, the messages properties are not displayed. You can use the `-v` (`--verbose`) option to display the properties:
 
 ----
-karaf@root()> jms:browse -v /jms/test MyQueue
+karaf@root()> jms:browse -v jms/test MyQueue
 Message ID                              | Content        | Charset | Type | Correlation ID | Delivery Mode | Destination     | Expiration | Priority | Redelivered | ReplyTo | Timestamp                    | Properties
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ID:vostro-59602-1387462183019-3:1:1:1:1 | Hello World    | UTF-8   |      |                | Persistent    | queue://MyQueue | Never      | 4        | false       |         | Thu Dec 19 15:10:12 CET 2013 |
@@ -303,9 +347,15 @@ The `jms:move` command consumes all messages from a JMS queue and send it to ano
 For instance, to move all messages from `MyQueue` queue to `AnotherQueue` queue, you can do:
 
 ----
-karaf@root()> jms:move /jms/test MyQueue AnotherQueue
+karaf@root()> jms:move jms/test MyQueue AnotherQueue
 3 message(s) moved
 ----
+
+[NOTE]
+====
+Don't use this command with a connection factory which has `xa=true`. Its sessions only support JTA transactions,
+so a message can be lost if the command fails.
+====
 
 ===== JMX JMS MBean
 

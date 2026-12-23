@@ -16,141 +16,189 @@
  */
 package org.apache.karaf.jms.internal;
 
+import java.util.TreeMap;
+
 import jakarta.jms.ConnectionFactory;
-
+import jakarta.transaction.TransactionManager;
+import org.apache.activemq.jms.pool.PooledConnectionFactory;
+import org.apache.karaf.jms.ConnectionFactoryProvider;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.InvalidSyntaxException;
+import org.osgi.framework.ServiceReference;
 import org.osgi.framework.ServiceRegistration;
-import org.osgi.service.cm.ConfigurationException;
-import org.osgi.service.cm.ManagedServiceFactory;
-
-import java.util.Dictionary;
-import java.util.Enumeration;
-import java.util.Hashtable;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import org.osgi.util.tracker.ServiceTracker;
+import org.osgi.util.tracker.ServiceTrackerCustomizer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * ManagedServiceFactory that creates and registers jakarta.jms.ConnectionFactory
- * OSGi services based on ConfigAdmin configurations.
+ * Registers a connection factory as long as its provider, and the transaction manager for XA, are available.
  */
-public class ConnectionFactoryRegistration implements ManagedServiceFactory {
+class ConnectionFactoryRegistration {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ConnectionFactoryRegistration.class);
 
     private final BundleContext bundleContext;
-    private final Map<String, ServiceRegistration<ConnectionFactory>> registrations = new ConcurrentHashMap<>();
+    private final FactoryConfiguration configuration;
+    private final Dependency<ConnectionFactoryProvider> provider;
+    // null without XA
+    private final Dependency<TransactionManager> transactionManager;
 
-    public ConnectionFactoryRegistration(BundleContext bundleContext) {
+    // what the current connection factory has been created with
+    private ConnectionFactoryProvider currentProvider;
+    private TransactionManager currentTransactionManager;
+    private ServiceRegistration<ConnectionFactory> registration;
+    private PooledConnectionFactory pool;
+    private XaPool xaPool;
+    private boolean closed;
+
+    ConnectionFactoryRegistration(BundleContext bundleContext, FactoryConfiguration configuration) throws InvalidSyntaxException {
         this.bundleContext = bundleContext;
+        this.configuration = configuration;
+        provider = new Dependency<>(String.format("(&(objectClass=%s)(%s=%s))", ConnectionFactoryProvider.class.getName(),
+                ConnectionFactoryProvider.TYPE, JmsServiceImpl.escapeFilterValue(configuration.getType().toLowerCase())));
+        transactionManager = configuration.isXa() ? new Dependency<>("(objectClass=" + TransactionManager.class.getName() + ")") : null;
     }
 
-    @Override
-    public String getName() {
-        return "Karaf JMS ConnectionFactory Manager";
+    void open() {
+        if (transactionManager != null) {
+            transactionManager.open();
+        }
+        provider.open();
+        if (provider.get() == null) {
+            LOGGER.info("The JMS connection factory {} waits for the {} client", configuration.getName(), configuration.getType());
+        }
+        if (transactionManager != null && transactionManager.get() == null) {
+            LOGGER.info("The JMS connection factory {} waits for a transaction manager", configuration.getName());
+        }
     }
 
-    @Override
-    public void updated(String pid, Dictionary<String, ?> properties) throws ConfigurationException {
-        deleted(pid);
-
-        String type = (String) properties.get("type");
-        String url = (String) properties.get("url");
-        String user = (String) properties.get("user");
-        String password = (String) properties.get("password");
-
-        if (type == null) {
-            throw new ConfigurationException("type", "JMS connection factory type is required");
+    void close() {
+        synchronized (this) {
+            closed = true;
+            destroy();
         }
-
-        ConnectionFactory cf = createConnectionFactory(type, url, user, password);
-        if (cf == null) {
-            throw new ConfigurationException("type", "Unknown JMS connection factory type: " + type);
+        provider.close();
+        if (transactionManager != null) {
+            transactionManager.close();
         }
-
-        Hashtable<String, Object> serviceProps = new Hashtable<>();
-        for (Enumeration<String> keys = properties.keys(); keys.hasMoreElements(); ) {
-            String key = keys.nextElement();
-            serviceProps.put(key, properties.get(key));
-        }
-
-        ServiceRegistration<ConnectionFactory> reg = bundleContext.registerService(
-                ConnectionFactory.class, cf, serviceProps);
-        registrations.put(pid, reg);
     }
 
-    @Override
-    public void deleted(String pid) {
-        ServiceRegistration<ConnectionFactory> reg = registrations.remove(pid);
-        if (reg != null) {
+    private synchronized void update() {
+        ConnectionFactoryProvider newProvider = provider.get();
+        TransactionManager newTransactionManager = transactionManager == null ? null : transactionManager.get();
+        if (closed || (newProvider == currentProvider && newTransactionManager == currentTransactionManager)) {
+            return;
+        }
+        destroy();
+        // a failure is not tried again with the same services
+        currentProvider = newProvider;
+        currentTransactionManager = newTransactionManager;
+        if (newProvider == null || (transactionManager != null && newTransactionManager == null)) {
+            return;
+        }
+        try {
+            ConnectionFactory factory = create();
+            registration = bundleContext.registerService(ConnectionFactory.class, factory, configuration.getServiceProperties());
+        } catch (Exception | LinkageError e) {
+            LOGGER.error("Can't create the JMS connection factory {}", configuration.getName(), e);
+            destroy();
+        }
+    }
+
+    private ConnectionFactory create() throws Exception {
+        if (configuration.getPool() == null) {
+            return currentProvider.createConnectionFactory(configuration.getProviderProperties());
+        }
+        if (!configuration.getPool().equals(FactoryConfiguration.POOL)) {
+            LOGGER.warn("The JMS connection factory {} uses the pool {} instead of {}", configuration.getName(),
+                    FactoryConfiguration.POOL, configuration.getPool());
+        }
+        if (configuration.isXa()) {
+            xaPool = XaPool.create(currentTransactionManager, configuration.getName(),
+                    currentProvider.createXAConnectionFactory(configuration.getProviderProperties()));
+            pool = xaPool.getConnectionFactory();
+        } else {
+            pool = new PooledConnectionFactory();
+            pool.setConnectionFactory(currentProvider.createConnectionFactory(configuration.getProviderProperties()));
+        }
+        Setters.apply(pool, configuration.getPoolProperties());
+        pool.start();
+        if (xaPool != null) {
+            xaPool.start();
+        }
+        return pool;
+    }
+
+    private void destroy() {
+        if (registration != null) {
             try {
-                reg.unregister();
+                registration.unregister();
             } catch (IllegalStateException e) {
                 // already unregistered
             }
+            registration = null;
+        }
+        if (xaPool != null) {
+            xaPool.stop();
+            xaPool = null;
+        }
+        if (pool != null) {
+            pool.stop();
+            pool = null;
         }
     }
 
-    public void destroy() {
-        registrations.keySet().forEach(this::deleted);
-    }
+    /**
+     * The best service for a filter.
+     */
+    private class Dependency<T> implements ServiceTrackerCustomizer<T, T> {
 
-    private ConnectionFactory createConnectionFactory(String type, String url, String user, String password) {
-        switch (type.toLowerCase()) {
-            case "activemq":
-                return createActiveMQConnectionFactory(url, user, password);
-            case "artemis":
-                return createArtemisConnectionFactory(url, user, password);
-            default:
-                return null;
+        private final TreeMap<ServiceReference<T>, T> services = new TreeMap<>();
+        private final ServiceTracker<T, T> tracker;
+
+        Dependency(String filter) throws InvalidSyntaxException {
+            tracker = new ServiceTracker<>(bundleContext, bundleContext.createFilter(filter), this);
         }
-    }
 
-    private ConnectionFactory createActiveMQConnectionFactory(String url, String user, String password) {
-        try {
-            Class<?> clazz = bundleContext.getBundle().loadClass("org.apache.activemq.ActiveMQConnectionFactory");
-            Object cf = clazz.getConstructor(String.class, String.class, String.class)
-                    .newInstance(user, password, url);
-            return (ConnectionFactory) cf;
-        } catch (ClassNotFoundException e) {
-            // Try to load from any bundle
-            try {
-                for (org.osgi.framework.Bundle bundle : bundleContext.getBundles()) {
-                    try {
-                        Class<?> clazz = bundle.loadClass("org.apache.activemq.ActiveMQConnectionFactory");
-                        Object cf = clazz.getConstructor(String.class, String.class, String.class)
-                                .newInstance(user, password, url);
-                        return (ConnectionFactory) cf;
-                    } catch (ClassNotFoundException ignored) {
-                    }
-                }
-            } catch (Exception ex) {
-                throw new RuntimeException("Failed to create ActiveMQ ConnectionFactory", ex);
+        void open() {
+            tracker.open();
+        }
+
+        void close() {
+            tracker.close();
+        }
+
+        T get() {
+            synchronized (services) {
+                return services.isEmpty() ? null : services.lastEntry().getValue();
             }
-            throw new RuntimeException("ActiveMQ client not available. Install the activemq feature first.");
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to create ActiveMQ ConnectionFactory", e);
+        }
+
+        @Override
+        public T addingService(ServiceReference<T> reference) {
+            T service = bundleContext.getService(reference);
+            if (service != null) {
+                synchronized (services) {
+                    services.put(reference, service);
+                }
+                update();
+            }
+            return service;
+        }
+
+        @Override
+        public void modifiedService(ServiceReference<T> reference, T service) {
+        }
+
+        @Override
+        public void removedService(ServiceReference<T> reference, T service) {
+            synchronized (services) {
+                services.remove(reference);
+            }
+            update();
+            bundleContext.ungetService(reference);
         }
     }
 
-    private ConnectionFactory createArtemisConnectionFactory(String url, String user, String password) {
-        try {
-            for (org.osgi.framework.Bundle bundle : bundleContext.getBundles()) {
-                try {
-                    Class<?> clazz = bundle.loadClass("org.apache.activemq.artemis.jms.client.ActiveMQJMSConnectionFactory");
-                    Object cf;
-                    if (user != null) {
-                        cf = clazz.getConstructor(String.class, String.class, String.class)
-                                .newInstance(url, user, password);
-                    } else {
-                        cf = clazz.getConstructor(String.class).newInstance(url);
-                    }
-                    return (ConnectionFactory) cf;
-                } catch (ClassNotFoundException ignored) {
-                }
-            }
-            throw new RuntimeException("Artemis client not available. Install the artemis feature first.");
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to create Artemis ConnectionFactory", e);
-        }
-    }
 }

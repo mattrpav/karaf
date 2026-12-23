@@ -17,7 +17,8 @@
 package org.apache.karaf.jms.internal.osgi;
 
 import org.apache.karaf.jms.JmsService;
-import org.apache.karaf.jms.internal.ConnectionFactoryRegistration;
+import org.apache.karaf.jms.internal.ClientTracker;
+import org.apache.karaf.jms.internal.ConnectionFactoryManager;
 import org.apache.karaf.jms.internal.JmsMBeanImpl;
 import org.apache.karaf.jms.internal.JmsServiceImpl;
 import org.apache.karaf.shell.api.console.CommandLoggingFilter;
@@ -26,6 +27,7 @@ import org.apache.karaf.util.tracker.BaseActivator;
 import org.apache.karaf.util.tracker.annotation.ProvideService;
 import org.apache.karaf.util.tracker.annotation.RequireService;
 import org.apache.karaf.util.tracker.annotation.Services;
+import org.osgi.framework.Constants;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.cm.ManagedServiceFactory;
 
@@ -37,7 +39,9 @@ import java.util.Hashtable;
 )
 public class Activator extends BaseActivator {
 
-    private ConnectionFactoryRegistration cfRegistration;
+    private ClientTracker clients;
+    private ConnectionFactoryManager manager;
+    private ConnectionFactoryManager legacyManager;
 
     @Override
     protected void doStart() throws Exception {
@@ -48,10 +52,10 @@ public class Activator extends BaseActivator {
         service.setConfigAdmin(configurationAdmin);
         register(JmsService.class, service);
 
-        cfRegistration = new ConnectionFactoryRegistration(bundleContext);
-        Hashtable<String, Object> props = new Hashtable<>();
-        props.put(org.osgi.framework.Constants.SERVICE_PID, JmsServiceImpl.FACTORY_PID);
-        register(ManagedServiceFactory.class, cfRegistration, props);
+        clients = new ClientTracker(bundleContext);
+        clients.open();
+        manager = manage(JmsServiceImpl.FACTORY_PID, false);
+        legacyManager = manage(JmsServiceImpl.LEGACY_FACTORY_PID, true);
 
         JmsMBeanImpl mbean = new JmsMBeanImpl();
         mbean.setJmsService(service);
@@ -64,12 +68,28 @@ public class Activator extends BaseActivator {
 
     }
 
+    private ConnectionFactoryManager manage(String pid, boolean legacy) {
+        ConnectionFactoryManager factoryManager = new ConnectionFactoryManager(bundleContext, legacy);
+        Hashtable<String, Object> properties = new Hashtable<>();
+        properties.put(Constants.SERVICE_PID, pid);
+        register(ManagedServiceFactory.class, factoryManager, properties);
+        return factoryManager;
+    }
+
     @Override
     protected void doStop() {
         super.doStop();
-        if (cfRegistration != null) {
-            cfRegistration.destroy();
-            cfRegistration = null;
+        if (manager != null) {
+            manager.destroy();
+            manager = null;
+        }
+        if (legacyManager != null) {
+            legacyManager.destroy();
+            legacyManager = null;
+        }
+        if (clients != null) {
+            clients.close();
+            clients = null;
         }
     }
 }
