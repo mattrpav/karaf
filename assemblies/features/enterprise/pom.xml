@@ -66,6 +66,12 @@
             <scope>provided</scope>
         </dependency>
 
+        <dependency>
+            <groupId>org.apache.karaf.services</groupId>
+            <artifactId>org.apache.karaf.services.transaction.geronimo</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- jpa deps -->
         <dependency>
             <groupId>org.apache.aries</groupId>

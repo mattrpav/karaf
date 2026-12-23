@@ -275,7 +275,7 @@
         <atomikos.version>4.0.4</atomikos.version>
 
         <openjpa.version>4.2.0</openjpa.version>
-        <geronimo.transaction.manager.version>3.1.3</geronimo.transaction.manager.version>
+        <geronimo.transaction.manager.version>4.0.0</geronimo.transaction.manager.version>
         <narayana.version>5.13.1.Final</narayana.version>
         <hibernate.ejb.version>3.4.0.GA</hibernate.ejb.version>
         <hibernate.version>7.4.18.Final</hibernate.version>

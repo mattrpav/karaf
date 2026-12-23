@@ -36,7 +36,7 @@
     </feature>
 
     <feature name="transaction-manager-geronimo" description="Geronimo Transaction Manager" version="${geronimo.transaction.manager.version}">
-        <details>JTA implementation provided by Apache Aries Transaction</details>
+        <details>JTA implementation provided by Apache Geronimo</details>
         <config name="org.ops4j.pax.transx.tm.geronimo">
 ################################################################################
 #
@@ -65,7 +65,8 @@ org.apache.geronimo.tm.howl.maxBlocksPerFile = 512
 org.apache.geronimo.tm.howl.bufferSize = 4
         </config>
         <feature version="[2.0,3)">transaction-api</feature>
-        <feature>pax-transx-tm-geronimo</feature>
+        <bundle dependency="true">mvn:jakarta.resource/jakarta.resource-api/2.1.0</bundle>
+        <bundle>mvn:org.apache.karaf.services/org.apache.karaf.services.transaction.geronimo/${project.version}</bundle>
         <capability>
             transaction-manager;provider:=geronimo
         </capability>
@@ -153,12 +154,12 @@ com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
         </conditional>
     </feature>
 
-    <feature name="connector" description="OSGi support for JCA Connector 1.6" version="3.1.1">
-        <details>OSGi support for JCA Connector 1.6</details>
+    <feature name="connector" description="OSGi support for Jakarta Connectors 2.1" version="4.0.0">
+        <details>OSGi support for Jakarta Connectors 2.1</details>
         <feature version="[2,3)">transaction</feature>
-        <bundle dependency="true">mvn:org.apache.geronimo.specs/geronimo-j2ee-connector_1.6_spec/1.0</bundle>
-        <bundle dependency="true">mvn:org.apache.geronimo.specs/geronimo-validation_1.0_spec/1.1</bundle>
-        <bundle>mvn:org.apache.geronimo.components/geronimo-connector/3.1.4</bundle>
+        <bundle dependency="true">mvn:jakarta.resource/jakarta.resource-api/2.1.0</bundle>
+        <bundle dependency="true">mvn:jakarta.validation/jakarta.validation-api/3.1.0</bundle>
+        <bundle>mvn:org.apache.geronimo.components/geronimo-connector/4.0.0</bundle>
     </feature>
 
     <feature name="hibernate" description="Hibernate JPA engine support" version="${hibernate.version}">

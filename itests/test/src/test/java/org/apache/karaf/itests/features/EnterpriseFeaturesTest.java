@@ -70,8 +70,8 @@ public class EnterpriseFeaturesTest extends BaseTest {
     }
 
     @Test
-    public void installConnector311Feature() throws Exception {
-        installAssertAndUninstallFeature("connector", "3.1.1");
+    public void installConnectorFeature() throws Exception {
+        installAssertAndUninstallFeature("connector", "4.0.0");
     }
 
     @Test
