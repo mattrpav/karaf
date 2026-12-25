@@ -70,8 +70,8 @@ public class EnterpriseFeaturesTest extends BaseTest {
     }
 
     @Test
-    public void installConnector311Feature() throws Exception {
-        installAssertAndUninstallFeature("connector", "3.1.1");
+    public void installConnectorFeature() throws Exception {
+        installAssertAndUninstallFeature("connector", "4.0.0");
     }
 
     @Test
@@ -95,6 +95,11 @@ public class EnterpriseFeaturesTest extends BaseTest {
         } finally {
             featureService.uninstallFeature("hibernate", EnumSet.of(FeaturesService.Option.NoAutoRefreshBundles));
         }
+    }
+
+    @Test
+    public void installHibernateEnversFeature() throws Exception {
+        installAssertAndUninstallFeatures("hibernate-envers");
     }
 
     @Test

@@ -18,6 +18,7 @@ package org.apache.karaf.itests.persistence;
 
 import java.net.URL;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -36,15 +37,15 @@ import org.osgi.framework.FrameworkUtil;
 /**
  * Separate from {@link PersistenceTest} because jakarta.persistence is not available until the feature is installed.
  */
-class BookingPersistence {
+public class BookingPersistence {
 
     private BookingPersistence() {
     }
 
     static String storeAndFind(String providerClass, DataSource dataSource, Map<String, String> properties) throws Exception {
-        PersistenceProvider provider = (PersistenceProvider) Class.forName(providerClass).getConstructor().newInstance();
-        try (EntityManagerFactory factory = provider.createContainerEntityManagerFactory(
-                new UnitInfo(providerClass, dataSource, properties), Collections.emptyMap())) {
+        Map<String, String> unitProperties = new HashMap<>(properties);
+        unitProperties.put("jakarta.persistence.schema-generation.database.action", "create");
+        try (EntityManagerFactory factory = createFactory(providerClass, null, dataSource, unitProperties)) {
             // Jakarta Persistence 3.2 methods
             factory.runInTransaction(em -> em.persist(new Booking(1, "AF3030")));
             // OpenJPA 4.2.0 requires callInTransaction() to return an entity
@@ -54,17 +55,28 @@ class BookingPersistence {
         }
     }
 
+    /**
+     * Uses JTA transactions if there is a JTA data source.
+     */
+    public static EntityManagerFactory createFactory(String providerClass, DataSource jtaDataSource, DataSource dataSource,
+            Map<String, String> properties) throws Exception {
+        PersistenceProvider provider = (PersistenceProvider) Class.forName(providerClass).getConstructor().newInstance();
+        return provider.createContainerEntityManagerFactory(
+                new UnitInfo(providerClass, jtaDataSource, dataSource, properties), Collections.emptyMap());
+    }
+
     private static class UnitInfo implements PersistenceUnitInfo {
 
         private final String providerClass;
+        private final DataSource jtaDataSource;
         private final DataSource dataSource;
         private final Properties properties = new Properties();
 
-        UnitInfo(String providerClass, DataSource dataSource, Map<String, String> properties) {
+        UnitInfo(String providerClass, DataSource jtaDataSource, DataSource dataSource, Map<String, String> properties) {
             this.providerClass = providerClass;
+            this.jtaDataSource = jtaDataSource;
             this.dataSource = dataSource;
             this.properties.putAll(properties);
-            this.properties.setProperty("jakarta.persistence.schema-generation.database.action", "create");
         }
 
         @Override
@@ -89,12 +101,12 @@ class BookingPersistence {
 
         @Override
         public PersistenceUnitTransactionType getTransactionType() {
-            return PersistenceUnitTransactionType.RESOURCE_LOCAL;
+            return jtaDataSource != null ? PersistenceUnitTransactionType.JTA : PersistenceUnitTransactionType.RESOURCE_LOCAL;
         }
 
         @Override
         public DataSource getJtaDataSource() {
-            return null;
+            return jtaDataSource;
         }
 
         @Override

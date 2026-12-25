@@ -32,12 +32,11 @@
         <bundle dependency="true">mvn:jakarta.enterprise/jakarta.enterprise.lang-model/4.1.0</bundle>
         <bundle dependency="true">mvn:jakarta.enterprise/jakarta.enterprise.cdi-api/4.1.0</bundle>
         <bundle>mvn:jakarta.transaction/jakarta.transaction-api/2.0.1</bundle>
-        <feature>pax-transx-tm-api</feature>
     </feature>
 
     <feature name="transaction-manager-geronimo" description="Geronimo Transaction Manager" version="${geronimo.transaction.manager.version}">
-        <details>JTA implementation provided by Apache Aries Transaction</details>
-        <config name="org.ops4j.pax.transx.tm.geronimo">
+        <details>JTA implementation provided by Apache Geronimo</details>
+        <config name="org.apache.karaf.transaction.geronimo">
 ################################################################################
 #
 #    Licensed to the Apache Software Foundation (ASF) under one or more
@@ -65,7 +64,8 @@ org.apache.geronimo.tm.howl.maxBlocksPerFile = 512
 org.apache.geronimo.tm.howl.bufferSize = 4
         </config>
         <feature version="[2.0,3)">transaction-api</feature>
-        <feature>pax-transx-tm-geronimo</feature>
+        <bundle dependency="true">mvn:jakarta.resource/jakarta.resource-api/2.1.0</bundle>
+        <bundle>mvn:org.apache.karaf.services/org.apache.karaf.services.transaction.geronimo/${project.version}</bundle>
         <capability>
             transaction-manager;provider:=geronimo
         </capability>
@@ -98,6 +98,8 @@ com.arjuna.ats.arjuna.objectstore.communicationStore.objectStoreDir=${karaf.data
 com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
         </config>
         <feature version="[2.0,3)">transaction-api</feature>
+        <!-- still uses javax.transaction -->
+        <feature>pax-transx-tm-api</feature>
         <feature>pax-transx-tm-narayana</feature>
         <capability>
             transaction-manager;provider:=narayana
@@ -106,7 +108,7 @@ com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
 
     <feature name="transaction-manager-atomikos" description="Atomikos Transaction Manager" version="${atomikos.version}">
         <details>JTA implementation provided by Atomikos</details>
-        <config name="org.ops4j.pax.transx.tm.atomikos">
+        <config name="org.apache.karaf.transaction.atomikos">
 ################################################################################
 #
 #    Licensed to the Apache Software Foundation (ASF) under one or more
@@ -129,7 +131,7 @@ com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
 com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
         </config>
         <feature version="[2.0,3)">transaction-api</feature>
-        <feature>pax-transx-tm-atomikos</feature>
+        <bundle>mvn:org.apache.karaf.services/org.apache.karaf.services.transaction.atomikos/${project.version}</bundle>
         <capability>
             transaction-manager;provider:=atomikos
         </capability>
@@ -142,23 +144,15 @@ com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
             transaction-manager
         </requirement>
         <bundle>mvn:org.apache.aries.tx-control/tx-control-service-local/1.0.1</bundle>
-        <bundle>mvn:org.apache.aries.tx-control/tx-control-service-xa/1.0.1</bundle>
         <bundle>mvn:org.apache.aries.tx-control/tx-control-provider-jdbc-local/1.0.1</bundle>
-        <bundle>mvn:org.apache.aries.tx-control/tx-control-provider-jdbc-xa/1.0.1</bundle>
-        <conditional>
-            <condition>aries-blueprint</condition>
-            <bundle dependency="true">mvn:org.apache.felix/org.apache.felix.coordinator/${felix.coordinator.version}</bundle>
-            <bundle>mvn:org.apache.aries.transaction/org.apache.aries.transaction.blueprint/${aries.transaction.blueprint.version}</bundle>
-            <bundle>mvn:org.apache.aries.transaction/org.apache.aries.transaction.blueprint/${aries.transaction.blueprint.version2}</bundle>
-        </conditional>
     </feature>
 
-    <feature name="connector" description="OSGi support for JCA Connector 1.6" version="3.1.1">
-        <details>OSGi support for JCA Connector 1.6</details>
+    <feature name="connector" description="OSGi support for Jakarta Connectors 2.1" version="4.0.0">
+        <details>OSGi support for Jakarta Connectors 2.1</details>
         <feature version="[2,3)">transaction</feature>
-        <bundle dependency="true">mvn:org.apache.geronimo.specs/geronimo-j2ee-connector_1.6_spec/1.0</bundle>
-        <bundle dependency="true">mvn:org.apache.geronimo.specs/geronimo-validation_1.0_spec/1.1</bundle>
-        <bundle>mvn:org.apache.geronimo.components/geronimo-connector/3.1.4</bundle>
+        <bundle dependency="true">mvn:jakarta.resource/jakarta.resource-api/2.1.0</bundle>
+        <bundle dependency="true">mvn:jakarta.validation/jakarta.validation-api/3.1.0</bundle>
+        <bundle>mvn:org.apache.geronimo.components/geronimo-connector/4.0.0</bundle>
     </feature>
 
     <feature name="hibernate" description="Hibernate JPA engine support" version="${hibernate.version}">
@@ -194,8 +188,10 @@ com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
     </feature>
 
     <feature name="hibernate-envers" version="${hibernate.version}" description="Feature for easily adding Envers support to hibernate">
+        <feature prerequisite="true">wrap</feature>
         <feature version="${hibernate.version}">hibernate</feature>
-        <bundle>mvn:org.hibernate.orm/hibernate-envers/${hibernate.version}</bundle>
+        <!-- the manifest imports javax.transaction, but no class uses it -->
+        <bundle>wrap:mvn:org.hibernate.orm/hibernate-envers/${hibernate.version}$overwrite=merge&amp;Import-Package=!javax.transaction,*</bundle>
     </feature>
 
     <feature name="hibernate-validator" version="${hibernate.validator.version}">

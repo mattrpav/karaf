@@ -27,29 +27,29 @@ However, the `transaction` feature is installed (as a transitive dependency) whe
 
 ===== Transaction Managers
 
-The `transaction` feature installs the Jakarta Transaction API (`transaction-api`), OSGi Transaction Control services (`tx-control-service-local`, `tx-control-service-xa`, `tx-control-provider-jdbc-local`, `tx-control-provider-jdbc-xa`), Apache Aries Transaction Blueprint support (when `aries-blueprint` is installed), and a transaction manager implementation powered by Pax Transx.
+The `transaction` feature installs the Jakarta Transaction API (`transaction-api`), OSGi Transaction Control services for local transactions (`tx-control-service-local`, `tx-control-provider-jdbc-local`), and a transaction manager implementation.
 
 Three transaction manager implementations are available in the `enterprise` features repository:
 
 * `transaction-manager-geronimo` (installed by default by `transaction`): Apache Geronimo Transaction Manager with ObjectWeb HOWL transaction log journal.
-* `transaction-manager-narayana`: Narayana Transaction Manager (`org.ops4j.pax.transx.tm.narayana` PID).
-* `transaction-manager-atomikos`: Atomikos Transaction Manager (`org.ops4j.pax.transx.tm.atomikos` PID).
+* `transaction-manager-narayana`: Narayana Transaction Manager (`org.ops4j.pax.transx.tm.narayana` PID). It still uses `javax.transaction`.
+* `transaction-manager-atomikos`: Atomikos Transaction Manager (`org.apache.karaf.transaction.atomikos` PID).
 
 ===== Configuration
 
-By default, installing the `transaction` (or `transaction-manager-geronimo`) feature creates the `org.ops4j.pax.transx.tm.geronimo` configuration.
+By default, installing the `transaction` (or `transaction-manager-geronimo`) feature creates the `org.apache.karaf.transaction.geronimo` configuration.
 
 You can see the configuration properties using:
 
 ----
-karaf@root()> config:list "(service.pid=org.ops4j.pax.transx.tm.geronimo)"
+karaf@root()> config:list "(service.pid=org.apache.karaf.transaction.geronimo)"
 ----------------------------------------------------------------
-Pid:            org.ops4j.pax.transx.tm.geronimo
+Pid:            org.apache.karaf.transaction.geronimo
 BundleLocation: ?
 Properties:
    org.apache.geronimo.tm.recoverable = true
    org.apache.geronimo.tm.timeout = 600
-   service.pid = org.ops4j.pax.transx.tm.geronimo
+   service.pid = org.apache.karaf.transaction.geronimo
    org.apache.geronimo.tm.howl.maxBlocksPerFile = 512
    org.apache.geronimo.tm.howl.maxLogFiles = 2
    org.apache.geronimo.tm.howl.logFileDir = /opt/apache-karaf-4.5.0/data/txlog
@@ -72,15 +72,18 @@ Properties:
  `org.apache.geronimo.tm.howl.maxBlocksPerFile`, it defines the transaction retention.
 * `org.apache.geronimo.tm.howl.bufferSize` property is the buffer size in KBytes (`4` by default).
 
-You can change the configuration by editing `etc/org.ops4j.pax.transx.tm.geronimo.cfg` or directly using the `config:*` commands or the Config MBean.
+You can change the configuration by editing `etc/org.apache.karaf.transaction.geronimo.cfg` or directly using the `config:*` commands or the Config MBean.
 
 For instance, to increase the transaction timeout, you can do:
 
 ----
-karaf@root()> config:edit org.ops4j.pax.transx.tm.geronimo
+karaf@root()> config:edit org.apache.karaf.transaction.geronimo
 karaf@root()> config:property-set org.apache.geronimo.tm.timeout 1200
 karaf@root()> config:update
 ----
+
+The PIDs used by previous Karaf versions, `org.ops4j.pax.transx.tm.geronimo` and `org.ops4j.pax.transx.tm.atomikos`, are deprecated but still supported.
+If such a configuration exists, it is used instead of the new one. To migrate, copy its properties to the new file, then delete the old file. The names of the properties are the same.
 
 If you use `transaction-manager-narayana`, its configuration PID is `org.ops4j.pax.transx.tm.narayana`:
 
@@ -90,8 +93,14 @@ com.arjuna.ats.arjuna.objectstore.communicationStore.objectStoreDir=${karaf.data
 com.arjuna.ats.arjuna.hornetqjournal.storeDir=${karaf.data}/narayana/hornetq
 ----
 
-If you use `transaction-manager-atomikos`, its configuration PID is `org.ops4j.pax.transx.tm.atomikos`:
+If you use `transaction-manager-atomikos`, its configuration PID is `org.apache.karaf.transaction.atomikos`:
 
 ----
 com.atomikos.icatch.log_base_dir=${karaf.data}/atomikos
 ----
+
+Any other `com.atomikos.*` property can be added to this configuration.
+
+Atomikos only accepts XA resources it can recover, so use its own data sources (`com.atomikos.jdbc.AtomikosDataSourceBean`) and JMS connection factories (`com.atomikos.jms.AtomikosConnectionFactoryBean`) in transactions. Close them and create them again if the transaction manager is restarted.
+
+When the transaction manager stops, it waits for the active transactions, up to `com.atomikos.icatch.max_timeout` (5 minutes by default).

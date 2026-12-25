@@ -42,6 +42,8 @@
         <module>logging</module>
         <module>logging-command</module>
         <module>url</module>
+        <module>transaction-geronimo</module>
+        <module>transaction-atomikos</module>
     </modules>
 
 </project>

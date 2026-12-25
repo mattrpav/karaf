@@ -60,9 +60,15 @@
         </dependency>
 
         <!-- transaction deps -->
+
         <dependency>
-            <groupId>org.apache.aries.transaction</groupId>
-            <artifactId>org.apache.aries.transaction.blueprint</artifactId>
+            <groupId>org.apache.karaf.services</groupId>
+            <artifactId>org.apache.karaf.services.transaction.atomikos</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.karaf.services</groupId>
+            <artifactId>org.apache.karaf.services.transaction.geronimo</artifactId>
             <scope>provided</scope>
         </dependency>
 

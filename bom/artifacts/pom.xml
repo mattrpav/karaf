@@ -366,6 +366,16 @@
             </dependency>
             <dependency>
                 <groupId>org.apache.karaf.services</groupId>
+                <artifactId>org.apache.karaf.services.transaction.atomikos</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.karaf.services</groupId>
+                <artifactId>org.apache.karaf.services.transaction.geronimo</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.karaf.services</groupId>
                 <artifactId>org.apache.karaf.services.web</artifactId>
                 <version>${project.version}</version>
             </dependency>
