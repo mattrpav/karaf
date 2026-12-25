@@ -72,6 +72,7 @@ public class Activator extends LegacyPidActivator {
         try {
             service = new UserTransactionServiceImp(properties);
             service.init();
+            service.registerResource(new UnfinishedCommits());
         } finally {
             Thread.currentThread().setContextClassLoader(original);
         }

@@ -236,6 +236,9 @@ public class TransactionTest extends BaseTest {
         AtomikosTransactions.close(secondDataSource);
         bundle.start();
 
+        // register the resource after the first recovery scans
+        Thread.sleep(4000);
+
         // a new resource, so only the transaction log can complete the transaction
         RecoverableResource recovered = second.reopen();
         new AtomikosTransactions(getOsgiService(TRANSACTION_MANAGER, null, 30000)).create(recovered, h2);
