@@ -27,7 +27,7 @@ import org.ops4j.pax.exam.spi.reactors.PerClass;
  * This test exercises the Shell Command ACL for the jms scope commands as defined in the
  * {@code org.apache.karaf.command.acl.jms} configuration provided by the {@code jms} feature.
  *
- * <p>{@code jms:create} stores an arbitrary broker URL that pax-jms-config turns into a live
+ * <p>{@code jms:create} stores an arbitrary broker URL that Karaf turns into a live
  * connection factory, and {@code jms:send}, {@code jms:consume} and {@code jms:move} write to
  * or destructively read from broker destinations, so these commands together with
  * {@code jms:delete} are restricted to the {@code admin} role. The read-only commands require

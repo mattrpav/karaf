@@ -547,7 +547,6 @@ The `feature:repo-list` command lists all registered feature repositories:
 karaf@root()> feature:repo-list
 Repository                        | URL
 --------------------------------------------------------------------------------------
-pax-jms-1.1.0                     │ mvn:org.ops4j.pax.jms/pax-jms-features/1.1.0/xml/features
 standard-4.4.0                    │ mvn:org.apache.karaf.features/standard/4.4.0/xml/features
 org.ops4j.pax.jdbc-1.5.0          │ mvn:org.ops4j.pax.jdbc/pax-jdbc-features/1.5.0/xml/features
 framework-4.4.0                   │ mvn:org.apache.karaf.features/framework/4.4.0/xml/features
@@ -572,7 +571,6 @@ Reloading all repositories from their urls
 
 Repository                        | URL
 --------------------------------------------------------------------------------------
-pax-jms-1.1.0                     │ mvn:org.ops4j.pax.jms/pax-jms-features/1.1.0/xml/features
 standard-4.4.0                    │ mvn:org.apache.karaf.features/standard/4.4.0/xml/features
 org.ops4j.pax.jdbc-1.5.0          │ mvn:org.ops4j.pax.jdbc/pax-jdbc-features/1.5.0/xml/features
 framework-4.4.0                   │ mvn:org.apache.karaf.features/framework/4.4.0/xml/features

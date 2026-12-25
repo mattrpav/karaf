@@ -32,6 +32,7 @@ import org.apache.geronimo.transaction.manager.NamedXAResource;
 import org.apache.geronimo.transaction.manager.NamedXAResourceFactory;
 import org.apache.geronimo.transaction.manager.RecoverableTransactionManager;
 import org.apache.geronimo.transaction.manager.WrapperNamedXAResource;
+import org.apache.karaf.itests.jms.Broker;
 
 /**
  * Enlists resources with the Geronimo transaction manager, which needs named resources.
@@ -50,6 +51,20 @@ class GeronimoTransactions implements JtaDataSources {
             transactionManager.getTransaction().enlistResource(new WrapperNamedXAResource(resource, resource.getName()));
         }
         transactionManager.commit();
+    }
+
+    /**
+     * Sends a message in a transaction which can't be completed.
+     */
+    void send(Object connectionFactory, String text, RecoverableResource resource) throws Exception {
+        transactionManager.begin();
+        Broker.send(connectionFactory, text);
+        transactionManager.getTransaction().enlistResource(new WrapperNamedXAResource(resource, resource.getName()));
+        try {
+            transactionManager.commit();
+        } catch (Exception e) {
+            // the broker is not available
+        }
     }
 
     void recover(RecoverableResource resource) {

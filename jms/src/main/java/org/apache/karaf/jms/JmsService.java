@@ -44,7 +44,7 @@ public interface JmsService {
      * Create a new JMS connection factory.
      *
      * @param name The JMS connection factory name.
-     * @param type The JMS connection factory type (ActiveMQ, WebsphereMQ, ...).
+     * @param type The JMS connection factory type (activemq, artemis, or the type of another provider).
      * @param url The JMS URL to use.
      * @throws Exception If the service fails.
      */
@@ -54,11 +54,11 @@ public interface JmsService {
      * Create a new JMS connection factory.
      *
      * @param name The JMS connection factory name.
-     * @param type The JMS connection factory type (ActiveMQ, WebsphereMQ, ...).
+     * @param type The JMS connection factory type (activemq, artemis, or the type of another provider).
      * @param url The JMS URL to use.
      * @param username The username to use.
      * @param password The password to use.
-     * @param pool Kind of pool to use.
+     * @param pool The pool to use (activemq), or null for no pool.
      * @throws Exception If the service fails.
      */
     void create(String name, String type, String url, String username, String password, String pool) throws Exception;
